@@ -1,4 +1,4 @@
-// LUMIÈRE - Product Data and Management
+// HALIA ESSENCE - Product Data and Management
 
 // Product Data
 const products = [
@@ -82,31 +82,67 @@ class ProductManager {
         this.allProducts = products;
         this.filteredProducts = products;
         this.currentFilter = 'all';
-        this.init();
+        
+        // WAIT for DOM to be ready before initializing
+        this.waitForDOM();
+    }
+
+    waitForDOM() {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => this.init());
+        } else {
+            // DOM is already ready
+            setTimeout(() => this.init(), 10);
+        }
     }
 
     init() {
-        this.renderProducts();
-        this.setupEventListeners();
+        console.log('ProductManager initializing...');
+        console.log('Products to render:', this.filteredProducts.length);
+        
+        // Check if product grid exists
+        const productGrid = document.getElementById('productGrid');
+        console.log('Product grid found:', !!productGrid);
+        
+        if (productGrid) {
+            this.renderProducts();
+            this.setupEventListeners();
+            console.log('ProductManager initialized successfully');
+        } else {
+            console.error('Product grid not found, retrying...');
+            setTimeout(() => this.init(), 100);
+        }
     }
 
     renderProducts() {
         const productGrid = document.getElementById('productGrid');
-        if (!productGrid) return;
+        if (!productGrid) {
+            console.error('Product grid not found during render');
+            return;
+        }
 
+        console.log('Rendering', this.filteredProducts.length, 'products...');
+        
+        // Clear existing products
         productGrid.innerHTML = '';
 
+        // Create and append product cards
         this.filteredProducts.forEach((product, index) => {
             const productCard = this.createProductCard(product, index);
             productGrid.appendChild(productCard);
+            console.log('Added product:', product.name);
         });
 
         // Add animation delay for staggered effect
         const cards = productGrid.querySelectorAll('.product-card');
+        console.log('Product cards created:', cards.length);
+        
         cards.forEach((card, index) => {
             card.style.animationDelay = `${index * 0.1}s`;
             card.classList.add('fade-in');
         });
+        
+        console.log('Products rendered successfully');
     }
 
     createProductCard(product, index) {
@@ -117,7 +153,7 @@ class ProductManager {
         
         card.innerHTML = `
             <div class="product-image">
-                <img src="${product.image}" alt="${product.name}" class="product-img" loading="lazy">
+                <img src="${product.image}" alt="${product.name}" class="product-img" loading="lazy" onerror="console.log('Image failed to load: ${product.image}')">
             </div>
             <div class="product-info">
                 <div class="product-category">${this.formatCategory(product.category)}</div>
@@ -128,7 +164,10 @@ class ProductManager {
         `;
 
         // Add click event for modal
-        card.addEventListener('click', () => this.openProductModal(product));
+        card.addEventListener('click', () => {
+            console.log('Product clicked:', product.name);
+            this.openProductModal(product);
+        });
 
         return card;
     }
@@ -143,6 +182,7 @@ class ProductManager {
     }
 
     filterProducts(category) {
+        console.log('Filtering products by category:', category);
         this.currentFilter = category;
         
         if (category === 'all') {
@@ -170,9 +210,12 @@ class ProductManager {
     setupEventListeners() {
         // Filter buttons
         const filterButtons = document.querySelectorAll('.filter-btn');
+        console.log('Filter buttons found:', filterButtons.length);
+        
         filterButtons.forEach(btn => {
             btn.addEventListener('click', () => {
                 const category = btn.dataset.category;
+                console.log('Filter clicked:', category);
                 this.filterProducts(category);
             });
         });
@@ -199,14 +242,7 @@ class ProductManager {
             modal.style.display = 'block';
             document.body.style.overflow = 'hidden';
 
-            // Analytics tracking (if implemented)
-            if (typeof gtag !== 'undefined') {
-                gtag('event', 'product_view', {
-                    'product_id': product.id,
-                    'product_name': product.name,
-                    'product_category': product.category
-                });
-            }
+            console.log('Modal opened for:', product.name);
         }
     }
 
@@ -215,6 +251,7 @@ class ProductManager {
         if (modal) {
             modal.style.display = 'none';
             document.body.style.overflow = '';
+            console.log('Modal closed');
         }
     }
 
@@ -242,10 +279,33 @@ class ProductManager {
     }
 }
 
-// Modal event listeners
+// ENHANCED INITIALIZATION - Multiple Attempts
+function initializeProducts() {
+    console.log('Initializing products...');
+    
+    // Check if product grid exists
+    const productGrid = document.getElementById('productGrid');
+    if (productGrid) {
+        console.log('Product grid found, creating ProductManager');
+        window.productManager = new ProductManager();
+        return true;
+    } else {
+        console.log('Product grid not found yet');
+        return false;
+    }
+}
+
+// Try multiple initialization methods
 document.addEventListener('DOMContentLoaded', function() {
-    // Initialize product manager
-    window.productManager = new ProductManager();
+    console.log('DOM Content Loaded');
+    
+    if (!initializeProducts()) {
+        // If first attempt failed, try again after delay
+        setTimeout(() => {
+            console.log('Retrying product initialization...');
+            initializeProducts();
+        }, 100);
+    }
 
     // Modal close functionality
     const modal = document.getElementById('productModal');
@@ -253,26 +313,47 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (modalClose) {
         modalClose.addEventListener('click', () => {
-            window.productManager.closeProductModal();
+            if (window.productManager) {
+                window.productManager.closeProductModal();
+            }
         });
     }
 
     if (modal) {
         // Close modal when clicking outside
         modal.addEventListener('click', (e) => {
-            if (e.target === modal) {
+            if (e.target === modal && window.productManager) {
                 window.productManager.closeProductModal();
             }
         });
 
         // Close modal with escape key
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && modal.style.display === 'block') {
+            if (e.key === 'Escape' && modal.style.display === 'block' && window.productManager) {
                 window.productManager.closeProductModal();
             }
         });
     }
 });
+
+// Backup initialization on window load
+window.addEventListener('load', function() {
+    console.log('Window loaded');
+    if (!window.productManager) {
+        console.log('Backup product initialization...');
+        initializeProducts();
+    }
+});
+
+// Force products to show after page is fully loaded
+setTimeout(() => {
+    console.log('Force render products after timeout');
+    if (window.productManager) {
+        window.productManager.renderProducts();
+    } else {
+        initializeProducts();
+    }
+}, 500);
 
 // Export for use in other scripts
 if (typeof module !== 'undefined' && module.exports) {
